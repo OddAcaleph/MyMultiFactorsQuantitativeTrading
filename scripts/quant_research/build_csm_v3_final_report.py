@@ -469,6 +469,7 @@ def main() -> int:
     )
     sources = [
         ("plan.md", args.plan_path),
+        ("experiment_matrix.csv", args.plan_path.parent / "experiment_matrix.csv"),
         ("sequence_manifest.json", args.sequence_manifest),
         ("formal_controller_manifest.json", args.formal_run_root / "controller_manifest.json"),
         ("postprocess_controller_manifest.json", args.postprocess_run_root / "controller_manifest.json"),
@@ -697,6 +698,7 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 
 - [原始证据索引](raw/artifact_index.csv)
 - [冻结训练方案](raw/plan.md)
+- [冻结实验矩阵](raw/experiment_matrix.csv)
 - [架构选型记录](raw/architecture_selection.json)
 - [总体模型指标](raw/model_summary.csv)
 - [逐 shard 训练诊断](raw/training_diagnostics.csv)

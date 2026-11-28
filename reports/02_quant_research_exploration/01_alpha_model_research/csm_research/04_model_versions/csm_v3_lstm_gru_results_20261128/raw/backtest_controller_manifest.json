@@ -1,5 +1,6 @@
 {
-  "status": "reusing_completed_backtest",
+  "status": "succeeded",
   "started_at": "2026-11-28T16:06:55.526585+00:00",
-  "selected_model": "gru"
+  "selected_model": "gru",
+  "completed_at": "2026-11-28T16:07:13.389814+00:00"
 }

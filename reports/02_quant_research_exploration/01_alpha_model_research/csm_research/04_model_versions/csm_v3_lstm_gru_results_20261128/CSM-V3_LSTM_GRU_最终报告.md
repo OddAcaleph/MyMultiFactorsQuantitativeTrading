@@ -1,6 +1,6 @@
 # CSM-V3 LSTM / GRU 训练、测试与指标分析最终报告
 
-生成时间：`2026-11-28T16:07:13.223508+00:00`
+生成时间：`2026-11-28T16:15:54.286584+00:00`
 
 ## 1. 最终结论
 
@@ -131,10 +131,11 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 
 ## 10. 审计索引
 
-本报告附带 `21` 个小型关键原始文件的快照与 SHA256：
+本报告附带 `22` 个小型关键原始文件的快照与 SHA256：
 
 - [原始证据索引](raw/artifact_index.csv)
 - [冻结训练方案](raw/plan.md)
+- [冻结实验矩阵](raw/experiment_matrix.csv)
 - [架构选型记录](raw/architecture_selection.json)
 - [总体模型指标](raw/model_summary.csv)
 - [逐 shard 训练诊断](raw/training_diagnostics.csv)
