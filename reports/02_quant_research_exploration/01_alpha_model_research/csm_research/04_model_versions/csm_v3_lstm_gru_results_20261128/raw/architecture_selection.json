@@ -1,0 +1,12 @@
+{
+  "selected_model": "gru",
+  "selection_source": "validation_only",
+  "selection_order": [
+    "mean validation Legacy Rank IC descending",
+    "mean validation Executable Rank IC descending",
+    "mean validation Smooth L1 ascending",
+    "total training seconds ascending"
+  ],
+  "ranking_hash": "ee9962a9f9de66c9b689b7f757d684c11c389221fb047a91368d15d0f14698c8",
+  "created_at": "2026-11-28T15:19:27.426689+00:00"
+}
