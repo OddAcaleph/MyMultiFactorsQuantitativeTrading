@@ -2,7 +2,7 @@
   "status": "PASS",
   "selected_model": "gru",
   "baseline_upgrade_gate": "FAIL",
-  "report_hash": "57907d933d9e29a0821909e197875faa7b60102dac07a95254ddc74d2f740c65",
-  "artifact_index_hash": "b3cbf36b05999b53a334c5141137b986f089bd02c64871d0e58c9f6e08eb01ad",
-  "created_at": "2026-11-28T16:36:54.341144+00:00"
+  "report_hash": "4aa8299032549e905775e71f3da45e86b3a62207d6645a73cec76ed308f98ab9",
+  "artifact_index_hash": "66ca92ad8814db3951ca530393919e3a888426ad36e8285602e67f7461b06d2e",
+  "created_at": "2026-11-28T17:44:56.226649+00:00"
 }

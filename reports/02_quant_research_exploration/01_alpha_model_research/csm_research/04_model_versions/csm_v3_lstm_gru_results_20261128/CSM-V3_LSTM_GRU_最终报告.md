@@ -1,6 +1,6 @@
 # CSM-V3 LSTM / GRU 训练、测试与指标分析最终报告
 
-生成时间：`2026-11-28T16:36:54.313366+00:00`
+生成时间：`2026-11-28T17:44:56.201452+00:00`
 
 ## 1. 最终结论
 
@@ -104,6 +104,45 @@ GRU 的 Legacy/Executable rank 均为 `9/9` 单调上升；实际收益在
 L6→L7 有一次局部回落，因此两种 return 均为 `8/9` 单调。高分层没有整体反转，
 但完整分层仍未弥补总体 IC 和组合回测相对 V1 的劣势。
 
+### 5.4 按实际收益分层：Prediction Rank 与层内 Rank IC
+
+本节使用与 V1 报告相同的反向口径：每天先按实际 5 日收益从低到高划分
+L1-L10，再观察每个实际收益层的平均 prediction percentile rank，以及该层内部
+prediction 与实际收益的 Spearman Rank IC。Rank IC 误差棒为逐日均值的
+`±1 SEM`。
+
+| Model | Target | Peak pred layer | Peak pred rank | L10 pred rank | IC first <= 0 | L1 within IC | L10 within IC |
+|---|---|---|---|---|---|---|---|
+| mlp_v1 | legacy | L6 | 0.547409 | 0.451684 | L7 | 0.135188 | -0.113033 |
+| mlp_v1 | executable | L6 | 0.546133 | 0.450600 | L7 | 0.119326 | -0.103158 |
+| lstm | legacy | L6 | 0.543012 | 0.457024 | L7 | 0.134123 | -0.101707 |
+| lstm | executable | L6 | 0.543277 | 0.456423 | L7 | 0.116285 | -0.093263 |
+| gru | legacy | L6 | 0.547429 | 0.452514 | L7 | 0.143839 | -0.115296 |
+| gru | executable | L6 | 0.545652 | 0.451821 | L7 | 0.128322 | -0.105672 |
+
+![Prediction rank by realized-return decile](figures/actual_return_decile_pred_rank.png)
+
+![Within-decile Rank IC by realized-return decile](figures/actual_return_decile_rank_ic.png)
+
+选中模型 `GRU` 的逐层指标：
+
+| Return layer | Legacy return | Legacy pred rank | Legacy within IC | Legacy IC win | Exec return | Exec pred rank | Exec within IC | Exec IC win |
+|---|---|---|---|---|---|---|---|---|
+| L1 | -7.057% | 0.390855 | 0.143839 | 83.49% | -7.079% | 0.395587 | 0.128322 | 81.62% |
+| L2 | -3.798% | 0.464876 | 0.047021 | 66.05% | -3.818% | 0.466622 | 0.040381 | 61.79% |
+| L3 | -2.472% | 0.499538 | 0.031488 | 60.58% | -2.488% | 0.501421 | 0.031825 | 61.79% |
+| L4 | -1.512% | 0.525335 | 0.022838 | 57.69% | -1.523% | 0.523364 | 0.020636 | 56.91% |
+| L5 | -0.676% | 0.539900 | 0.007756 | 53.35% | -0.686% | 0.539065 | 0.014025 | 52.54% |
+| L6 | 0.142% | 0.547429 | 0.004934 | 52.43% | 0.139% | 0.545652 | 0.002103 | 52.02% |
+| L7 | 1.046% | 0.544309 | -0.008967 | 45.72% | 1.042% | 0.543056 | -0.005700 | 46.42% |
+| L8 | 2.188% | 0.532553 | -0.018328 | 44.79% | 2.180% | 0.530526 | -0.013021 | 44.24% |
+| L9 | 3.956% | 0.508423 | -0.030878 | 39.83% | 3.941% | 0.508553 | -0.037458 | 36.97% |
+| L10 | 9.398% | 0.452514 | -0.115296 | 19.81% | 9.325% | 0.451821 | -0.105672 | 20.04% |
+
+该诊断直接回答“模型是否给最高实际收益组更高分”。Pred rank 若在中间层达峰、
+随后在 L10 回落，且层内 IC 在高收益层转负，就表示模型对最强赢家存在顶部饱和或
+局部反转；这与全横截面 Rank IC 为正并不矛盾。
+
 ## 6. 时序有效性诊断
 
 扰动只用于解释模型是否使用历史，不参与模型选择。`current_only` 仅保留当前日；
@@ -193,7 +232,7 @@ L6→L7 有一次局部回落，因此两种 return 均为 `8/9` 单调。高分
 
 ## 11. 审计索引
 
-本报告附带 `25` 个小型关键原始文件的快照与 SHA256：
+本报告附带 `28` 个小型关键原始文件的快照与 SHA256：
 
 - [原始证据索引](raw/artifact_index.csv)
 - [冻结训练方案](raw/plan.md)
@@ -205,6 +244,9 @@ L6→L7 有一次局部回落，因此两种 return 均为 `8/9` 单调。高分
 - [V1 十层分层原始指标](raw/mlp_v1_decile_metrics.csv)
 - [LSTM 十层分层原始指标](raw/lstm_decile_metrics.csv)
 - [GRU 十层分层原始指标](raw/gru_decile_metrics.csv)
+- [V1 实际收益分层汇总](raw/mlp_v1_actual_return_decile_metrics.csv)
+- [LSTM 实际收益分层汇总](raw/lstm_actual_return_decile_metrics.csv)
+- [GRU 实际收益分层汇总](raw/gru_actual_return_decile_metrics.csv)
 - [时序扰动汇总](raw/perturbation_summary.csv)
 - [回测汇总](raw/backtest_summary.json)
 - [正式训练控制器记录](raw/formal_controller_manifest.json)

@@ -10,7 +10,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from analyze_csm_mlp_corrected_run import daily_cosine_diagnostics
+from analyze_csm_mlp_corrected_run import (
+    actual_return_decile_diagnostics,
+    daily_cosine_diagnostics,
+)
 from csm_mlp.metrics import evaluate_predictions
 from csm_mlp.runner import sha256_file, write_json
 
@@ -203,6 +206,17 @@ def main() -> int:
         )
         similarity_yearly.to_csv(
             ensemble_root / "cosine_similarity_yearly.csv", index=False
+        )
+        actual_return_daily, actual_return_deciles = (
+            actual_return_decile_diagnostics(ensemble_frame)
+        )
+        actual_return_daily.to_csv(
+            ensemble_root / "actual_return_decile_daily_metrics.csv",
+            index=False,
+        )
+        actual_return_deciles.to_csv(
+            ensemble_root / "actual_return_decile_metrics.csv",
+            index=False,
         )
         write_json(
             ensemble_root / "_SUCCESS.json",

@@ -84,6 +84,51 @@ def monotonic_steps(frame: pd.DataFrame, column: str) -> int:
     return int((np.diff(values) >= 0).sum())
 
 
+def validate_actual_return_deciles(
+    frame: pd.DataFrame, model: str
+) -> pd.DataFrame:
+    required = {
+        "target_type",
+        "return_column",
+        "return_decile",
+        "date_count",
+        "rows_mean",
+        "pred_rank_mean",
+        "pred_rank_std",
+        "pred_mean",
+        "actual_return_mean",
+        "within_rank_ic_mean",
+        "within_rank_ic_std",
+        "within_rank_ic_sem",
+        "within_rank_ic_ir",
+        "within_rank_ic_win_rate",
+        "within_rank_ic_date_count",
+    }
+    missing = sorted(required.difference(frame.columns))
+    if missing:
+        raise ValueError(
+            f"{model} actual-return deciles missing columns: {missing}"
+        )
+    result = frame.sort_values(
+        ["target_type", "return_decile"]
+    ).reset_index(drop=True)
+    if set(result["target_type"]) != {"legacy", "executable"}:
+        raise ValueError(f"{model} actual-return target set is incomplete")
+    for target_type, current in result.groupby("target_type", sort=True):
+        if current["return_decile"].tolist() != list(range(1, 11)):
+            raise ValueError(
+                f"{model} {target_type} return deciles are not L1-L10"
+            )
+    numeric = sorted(
+        required.difference({"target_type", "return_column"})
+    )
+    if not np.isfinite(result[numeric]).all().all():
+        raise ValueError(
+            f"{model} actual-return deciles contain non-finite values"
+        )
+    return result
+
+
 def copy_artifacts(
     sources: list[tuple[str, Path]], raw_root: Path
 ) -> pd.DataFrame:
@@ -116,6 +161,7 @@ def draw_figures(
     ranking: pd.DataFrame,
     perturbations: pd.DataFrame,
     deciles: dict[str, pd.DataFrame],
+    actual_return_deciles: dict[str, pd.DataFrame],
     backtest_analysis: Path,
 ) -> None:
     figures = report_root / "figures"
@@ -256,6 +302,73 @@ def draw_figures(
     figure.savefig(figures / "decile_profiles.png", bbox_inches="tight")
     plt.close(figure)
 
+    target_titles = {
+        "legacy": "Legacy 5D realized return",
+        "executable": "Executable 5D realized return",
+    }
+    colors = {"mlp_v1": "#356a8a", "lstm": "#c66b3d", "gru": "#588157"}
+    figure, axes = plt.subplots(1, 2, figsize=(12.2, 4.5), sharey=True)
+    for ax, target_type in zip(axes, ("legacy", "executable")):
+        for model, frame in actual_return_deciles.items():
+            current = frame[frame["target_type"].eq(target_type)]
+            ax.plot(
+                current["return_decile"],
+                current["pred_rank_mean"],
+                marker="o",
+                linewidth=1.8,
+                label=model,
+                color=colors[model],
+            )
+        ax.axhline(
+            0.5,
+            color="#555555",
+            linestyle="--",
+            linewidth=1.0,
+            label="cross-sectional median",
+        )
+        ax.set_xticks(range(1, 11))
+        ax.set_xlabel("Realized-return decile, L10 highest")
+        ax.set_title(target_titles[target_type])
+        ax.legend(frameon=False)
+    axes[0].set_ylabel("Mean prediction percentile rank")
+    figure.suptitle("Prediction rank by realized-return decile")
+    figure.tight_layout()
+    figure.savefig(
+        figures / "actual_return_decile_pred_rank.png",
+        bbox_inches="tight",
+    )
+    plt.close(figure)
+
+    figure, axes = plt.subplots(1, 2, figsize=(12.2, 4.5), sharey=True)
+    offsets = {"mlp_v1": -0.12, "lstm": 0.0, "gru": 0.12}
+    for ax, target_type in zip(axes, ("legacy", "executable")):
+        for model, frame in actual_return_deciles.items():
+            current = frame[frame["target_type"].eq(target_type)]
+            x = current["return_decile"].to_numpy(dtype=np.float64)
+            ax.errorbar(
+                x + offsets[model],
+                current["within_rank_ic_mean"],
+                yerr=current["within_rank_ic_sem"],
+                marker="o",
+                linewidth=1.5,
+                capsize=2,
+                label=model,
+                color=colors[model],
+            )
+        ax.axhline(0, color="#222222", linewidth=0.8)
+        ax.set_xticks(range(1, 11))
+        ax.set_xlabel("Realized-return decile, L10 highest")
+        ax.set_title(target_titles[target_type])
+        ax.legend(frameon=False)
+    axes[0].set_ylabel("Within-decile daily Rank IC")
+    figure.suptitle("Prediction Rank IC inside realized-return deciles")
+    figure.tight_layout()
+    figure.savefig(
+        figures / "actual_return_decile_rank_ic.png",
+        bbox_inches="tight",
+    )
+    plt.close(figure)
+
     for source_name, destination_name in (
         ("nav_and_drawdown.png", "top30_bottom6_nav_drawdown.png"),
         ("annual_returns.png", "top30_bottom6_annual_returns.png"),
@@ -332,11 +445,22 @@ def main() -> int:
         ),
         "mlp_v1",
     )
+    baseline_actual_return_deciles = validate_actual_return_deciles(
+        pd.read_csv(
+            args.baseline_root
+            / "corrected_raw/corrected_analysis"
+            / "actual_return_decile_metrics.csv"
+        ),
+        "mlp_v1",
+    )
 
     yearly = {"mlp_v1": baseline_yearly}
     seed_metrics = {}
     metrics = {"mlp_v1": baseline_metrics}
     deciles = {"mlp_v1": baseline_deciles}
+    actual_return_deciles = {
+        "mlp_v1": baseline_actual_return_deciles
+    }
     for model in ("lstm", "gru"):
         root = evaluation / model / "ensemble"
         metrics[model] = json.loads((root / "metrics.json").read_text())
@@ -344,6 +468,10 @@ def main() -> int:
         seed_metrics[model] = pd.read_csv(root / "seed_metrics.csv")
         deciles[model] = validate_deciles(
             pd.read_csv(root / "decile_metrics.csv"), model
+        )
+        actual_return_deciles[model] = validate_actual_return_deciles(
+            pd.read_csv(root / "actual_return_decile_metrics.csv"),
+            model,
         )
     selected_metrics = metrics[selected]
     selected_yearly = yearly[selected]
@@ -536,6 +664,7 @@ def main() -> int:
         ranking,
         perturbations,
         deciles,
+        actual_return_deciles,
         backtest_analysis,
     )
     sources = [
@@ -562,6 +691,20 @@ def main() -> int:
         ),
         ("lstm_decile_metrics.csv", evaluation / "lstm/ensemble/decile_metrics.csv"),
         ("gru_decile_metrics.csv", evaluation / "gru/ensemble/decile_metrics.csv"),
+        (
+            "mlp_v1_actual_return_decile_metrics.csv",
+            args.baseline_root
+            / "corrected_raw/corrected_analysis"
+            / "actual_return_decile_metrics.csv",
+        ),
+        (
+            "lstm_actual_return_decile_metrics.csv",
+            evaluation / "lstm/ensemble/actual_return_decile_metrics.csv",
+        ),
+        (
+            "gru_actual_return_decile_metrics.csv",
+            evaluation / "gru/ensemble/actual_return_decile_metrics.csv",
+        ),
         ("perturbation_summary.csv", args.postprocess_root / "temporal_perturbation_analysis/perturbation_summary.csv"),
         ("backtest_summary.json", backtest_analysis / "summary.json"),
         ("backtest_annual_metrics.csv", backtest_analysis / "annual_metrics.csv"),
@@ -650,6 +793,58 @@ def main() -> int:
                 fmt(last["exec_rank_mean"] - first["exec_rank_mean"]),
                 pct(last["legacy_return_mean"] - first["legacy_return_mean"], 3),
                 pct(last["exec_return_mean"] - first["exec_return_mean"], 3),
+            ]
+        )
+    actual_return_summary_rows = []
+    for model in ("mlp_v1", "lstm", "gru"):
+        for target_type in ("legacy", "executable"):
+            current = actual_return_deciles[model]
+            current = current[
+                current["target_type"].eq(target_type)
+            ].sort_values("return_decile")
+            peak = current.loc[current["pred_rank_mean"].idxmax()]
+            nonpositive = current[
+                current["within_rank_ic_mean"] <= 0
+            ]
+            zero_cross = (
+                f"L{int(nonpositive.iloc[0]['return_decile'])}"
+                if len(nonpositive)
+                else "none"
+            )
+            actual_return_summary_rows.append(
+                [
+                    model,
+                    target_type,
+                    f"L{int(peak['return_decile'])}",
+                    fmt(peak["pred_rank_mean"]),
+                    fmt(current.iloc[-1]["pred_rank_mean"]),
+                    zero_cross,
+                    fmt(current.iloc[0]["within_rank_ic_mean"]),
+                    fmt(current.iloc[-1]["within_rank_ic_mean"]),
+                ]
+            )
+    selected_actual = actual_return_deciles[selected]
+    selected_actual_rows = []
+    selected_legacy = selected_actual[
+        selected_actual["target_type"].eq("legacy")
+    ].set_index("return_decile")
+    selected_exec = selected_actual[
+        selected_actual["target_type"].eq("executable")
+    ].set_index("return_decile")
+    for layer in range(1, 11):
+        legacy = selected_legacy.loc[layer]
+        executable = selected_exec.loc[layer]
+        selected_actual_rows.append(
+            [
+                f"L{layer}",
+                pct(legacy["actual_return_mean"], 3),
+                fmt(legacy["pred_rank_mean"]),
+                fmt(legacy["within_rank_ic_mean"]),
+                pct(legacy["within_rank_ic_win_rate"], 2),
+                pct(executable["actual_return_mean"], 3),
+                fmt(executable["pred_rank_mean"]),
+                fmt(executable["within_rank_ic_mean"]),
+                pct(executable["within_rank_ic_win_rate"], 2),
             ]
         )
     gate_rows = [
@@ -765,6 +960,52 @@ GRU 的 Legacy/Executable rank 均为 `9/9` 单调上升；实际收益在
 L6→L7 有一次局部回落，因此两种 return 均为 `8/9` 单调。高分层没有整体反转，
 但完整分层仍未弥补总体 IC 和组合回测相对 V1 的劣势。
 
+### 5.4 按实际收益分层：Prediction Rank 与层内 Rank IC
+
+本节使用与 V1 报告相同的反向口径：每天先按实际 5 日收益从低到高划分
+L1-L10，再观察每个实际收益层的平均 prediction percentile rank，以及该层内部
+prediction 与实际收益的 Spearman Rank IC。Rank IC 误差棒为逐日均值的
+`±1 SEM`。
+
+{markdown_table(
+    [
+        "Model",
+        "Target",
+        "Peak pred layer",
+        "Peak pred rank",
+        "L10 pred rank",
+        "IC first <= 0",
+        "L1 within IC",
+        "L10 within IC",
+    ],
+    actual_return_summary_rows,
+)}
+
+![Prediction rank by realized-return decile](figures/actual_return_decile_pred_rank.png)
+
+![Within-decile Rank IC by realized-return decile](figures/actual_return_decile_rank_ic.png)
+
+选中模型 `{selected.upper()}` 的逐层指标：
+
+{markdown_table(
+    [
+        "Return layer",
+        "Legacy return",
+        "Legacy pred rank",
+        "Legacy within IC",
+        "Legacy IC win",
+        "Exec return",
+        "Exec pred rank",
+        "Exec within IC",
+        "Exec IC win",
+    ],
+    selected_actual_rows,
+)}
+
+该诊断直接回答“模型是否给最高实际收益组更高分”。Pred rank 若在中间层达峰、
+随后在 L10 回落，且层内 IC 在高收益层转负，就表示模型对最强赢家存在顶部饱和或
+局部反转；这与全横截面 Rank IC 为正并不矛盾。
+
 ## 6. 时序有效性诊断
 
 扰动只用于解释模型是否使用历史，不参与模型选择。`current_only` 仅保留当前日；
@@ -862,6 +1103,9 @@ L6→L7 有一次局部回落，因此两种 return 均为 `8/9` 单调。高分
 - [V1 十层分层原始指标](raw/mlp_v1_decile_metrics.csv)
 - [LSTM 十层分层原始指标](raw/lstm_decile_metrics.csv)
 - [GRU 十层分层原始指标](raw/gru_decile_metrics.csv)
+- [V1 实际收益分层汇总](raw/mlp_v1_actual_return_decile_metrics.csv)
+- [LSTM 实际收益分层汇总](raw/lstm_actual_return_decile_metrics.csv)
+- [GRU 实际收益分层汇总](raw/gru_actual_return_decile_metrics.csv)
 - [时序扰动汇总](raw/perturbation_summary.csv)
 - [回测汇总](raw/backtest_summary.json)
 - [正式训练控制器记录](raw/formal_controller_manifest.json)

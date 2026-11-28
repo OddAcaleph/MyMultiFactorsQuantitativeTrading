@@ -25,6 +25,7 @@ from run_csm_v3_postprocess import select_architecture  # noqa: E402
 from run_csm_v3_backtest_after_selection import completed_backtest  # noqa: E402
 from build_csm_v3_final_report import (  # noqa: E402
     monotonic_steps,
+    validate_actual_return_deciles,
     validate_deciles,
 )
 
@@ -217,3 +218,37 @@ def test_decile_validation_and_monotonicity() -> None:
     assert monotonic_steps(validated, "legacy_rank_mean") == 9
     validated.loc[6, "legacy_rank_mean"] = validated.loc[5, "legacy_rank_mean"] - 0.01
     assert monotonic_steps(validated, "legacy_rank_mean") == 8
+
+
+def test_actual_return_decile_validation() -> None:
+    rows = []
+    for target_type, return_column in (
+        ("legacy", "legacy_label_5d"),
+        ("executable", "exec_ret_5d"),
+    ):
+        for layer in range(1, 11):
+            rows.append(
+                {
+                    "target_type": target_type,
+                    "return_column": return_column,
+                    "return_decile": layer,
+                    "date_count": 20,
+                    "rows_mean": 80.0,
+                    "pred_rank_mean": 0.4 + layer / 100,
+                    "pred_rank_std": 0.1,
+                    "pred_mean": 0.01,
+                    "actual_return_mean": -0.05 + layer / 100,
+                    "within_rank_ic_mean": 0.1 - layer / 100,
+                    "within_rank_ic_std": 0.12,
+                    "within_rank_ic_sem": 0.01,
+                    "within_rank_ic_ir": 0.5,
+                    "within_rank_ic_win_rate": 0.6,
+                    "within_rank_ic_date_count": 20,
+                }
+            )
+    result = validate_actual_return_deciles(pd.DataFrame(rows), "test")
+    assert len(result) == 20
+    assert result.groupby("target_type").size().to_dict() == {
+        "executable": 10,
+        "legacy": 10,
+    }
