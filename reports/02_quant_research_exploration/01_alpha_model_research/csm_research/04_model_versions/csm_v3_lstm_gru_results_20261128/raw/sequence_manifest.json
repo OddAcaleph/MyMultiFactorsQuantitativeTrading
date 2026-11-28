@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "experiment": "CSM-V3-LSTM-GRU",
+  "sequence_contract": "same_instrument_last_20_observed_days_including_current",
+  "sequence_length": 20,
+  "padding": "right_zero_with_explicit_length",
+  "first_year": 2014,
+  "last_year": 2025,
+  "total_rows": 2274283,
+  "sources": [
+    {
+      "year": 2014,
+      "rows": 187155,
+      "global_offset": 0,
+      "canonical_path": "canonical/year=2014",
+      "canonical_manifest_hash": "c789037f1d4415eb60b63f98df87fba08801db5986ad7c61a0754efd3a3598f1",
+      "row_index_hash": "daa750c27e98ab70ab1999d4030cbce684f257d066c5caf07c2409e5220667d2"
+    },
+    {
+      "year": 2015,
+      "rows": 175650,
+      "global_offset": 187155,
+      "canonical_path": "canonical/year=2015",
+      "canonical_manifest_hash": "a18f1c7903c33cbf7d3d3ed84f33b8cf929ebf8a5a866b33209ac0cb0ac28355",
+      "row_index_hash": "3e020087c58a80301be1c9d5dd46fdf8d8da12a108cb33bda5d9ac628e977937"
+    },
+    {
+      "year": 2016,
+      "rows": 184253,
+      "global_offset": 362805,
+      "canonical_path": "canonical/year=2016",
+      "canonical_manifest_hash": "db895caf018071b4917dcec089551973dcbc08d93e5001457b972057ce5cc2e4",
+      "row_index_hash": "f227c0e76592dbb281bd03f037b7aeddcb5caa0ffbaeacbb2470b16ee23dae72"
+    },
+    {
+      "year": 2017,
+      "rows": 184251,
+      "global_offset": 547058,
+      "canonical_path": "canonical/year=2017",
+      "canonical_manifest_hash": "e06a5715ae4b86e7090ea2965ca94bd567b57cb98d5b07ca68d76626f5f7129e",
+      "row_index_hash": "82ac0d2e6154f0c7c8ddc24fa408e528bbf2509452554f66fa3c0c7dac0faf38"
+    },
+    {
+      "year": 2018,
+      "rows": 185693,
+      "global_offset": 731309,
+      "canonical_path": "canonical/year=2018",
+      "canonical_manifest_hash": "93a5975c8f6d4e59ce8eedf9b13ae0fbb8cabf98aa0ee19b67ccf2eceb5fbd97",
+      "row_index_hash": "e907356bd2a3671f7aa1b625f8de5eed8ffc1432e7853b9030d4e429d74de79c"
+    },
+    {
+      "year": 2019,
+      "rows": 194756,
+      "global_offset": 917002,
+      "canonical_path": "canonical/year=2019",
+      "canonical_manifest_hash": "486c59ea27db1bc4e01c9aec55e5b8695ec3f6e0fa77445de3d19a2d7ce0233c",
+      "row_index_hash": "0b52abd40412f6c02f8dc3f25bec462dd74edabf65823e31a4b2d5ba9f09bf53"
+    },
+    {
+      "year": 2020,
+      "rows": 194037,
+      "global_offset": 1111758,
+      "canonical_path": "canonical/year=2020",
+      "canonical_manifest_hash": "e4348d95254965900439b247cbaae293c717e6d2b0b32216170bc34e06410ae7",
+      "row_index_hash": "0cdf01b310bfa0c2c4adfda5cdbc4ddee7fdbf28c1f984f773bb36bf48606617"
+    },
+    {
+      "year": 2021,
+      "rows": 194112,
+      "global_offset": 1305795,
+      "canonical_path": "canonical/year=2021",
+      "canonical_manifest_hash": "843666e32d65ea1feeaccab7ca4d5acaa258fe53a534c989e05b6b42bab6fa59",
+      "row_index_hash": "f6628b2e9575b52bad8a2eaa70cca8046b3d72b41140d64b0f541aed02defcae"
+    },
+    {
+      "year": 2022,
+      "rows": 193359,
+      "global_offset": 1499907,
+      "canonical_path": "canonical/year=2022",
+      "canonical_manifest_hash": "c5275035b66357eb2166a6993980a0875f3b02cd3e88ffce5f546e110eae2980",
+      "row_index_hash": "d44b5654cfcf6fde27b9b1210880f0822d32a4e60de4ffba6ec0762f60ccbae2"
+    },
+    {
+      "year": 2023,
+      "rows": 193484,
+      "global_offset": 1693266,
+      "canonical_path": "canonical/year=2023",
+      "canonical_manifest_hash": "93ed6cf53eb4b18c7ee34c8f9c770cff63ec5c016faaacf258a9033900534cf6",
+      "row_index_hash": "a0491f2d3b306cfb06b2d787c51351a4a7174d3087154d1a12165ce9e0d73bc5"
+    },
+    {
+      "year": 2024,
+      "rows": 193446,
+      "global_offset": 1886750,
+      "canonical_path": "canonical/year=2024",
+      "canonical_manifest_hash": "dafccffd4f77721a1433c845fe99202535bc67bb8dd2f64004cb423a671ac823",
+      "row_index_hash": "bae8386f3c1cdf308c6f1536653ac37eca63f07849569253f0d52acf150c1e21"
+    },
+    {
+      "year": 2025,
+      "rows": 194087,
+      "global_offset": 2080196,
+      "canonical_path": "canonical/year=2025",
+      "canonical_manifest_hash": "7aa8eb2b165dea648a62e55a0fb5300a93020a9f92f3ecf75ff539c6494236c9",
+      "row_index_hash": "3074b45df9aeb329d505bc2b6e8ea14d90bc7a36c75086f38ea180844e2b2592"
+    }
+  ],
+  "created_at": "2026-11-28T12:09:48.464005+00:00"
+}

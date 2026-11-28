@@ -1,0 +1,3 @@
+experiment_id,stage,model,data_version,sequence_length,input_dim,hidden_size,num_layers,bidirectional,head,parameter_count,dropout,loss,seeds,folds,status
+v3_lstm_formal,LSTM_FORMAL,LSTM,CSM-MLP-DATA-V1,20,564,152,1,false,Linear152-128-LN-GELU-Dropout-Linear1,456513,0.10,date_balanced_mse,42|1042|10042,2022|2023|2024|2025,APPROVED
+v3_gru_formal,GRU_FORMAL,GRU,CSM-MLP-DATA-V1,20,564,192,1,false,Linear192-128-LN-GELU-Dropout-Linear1,461697,0.10,date_balanced_mse,42|1042|10042,2022|2023|2024|2025,APPROVED

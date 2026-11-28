@@ -1,0 +1,65 @@
+{
+  "status": "PASS",
+  "created_at": "2026-11-28T15:30:25.841146+00:00",
+  "strategy": {
+    "top_k": 30,
+    "drop_n": 6,
+    "drop_rule": "bottom_n",
+    "rebalance_frequency": 5,
+    "phases": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "phase_aggregation": "equal-capital sleeves"
+  },
+  "standard_cost": {
+    "scenario": "standard_cost",
+    "start_date": "2022-01-05",
+    "end_date": "2025-12-31",
+    "trading_days": 968,
+    "final_nav": 1.0279167322172582,
+    "total_return": 0.02791673221725821,
+    "annual_return": 0.006931089106585908,
+    "annual_volatility": 0.21758958717718171,
+    "sharpe_ratio": 0.03185395586481797,
+    "sortino_ratio": 0.048938766424646826,
+    "max_drawdown": -0.3528687651814221,
+    "max_drawdown_peak_date": "2022-01-18",
+    "max_drawdown_trough_date": "2024-02-05",
+    "max_drawdown_recovery_date": "2025-07-24",
+    "calmar_ratio": 0.0196421156829293,
+    "daily_win_rate": 0.4824380165289256
+  },
+  "zero_cost": {
+    "scenario": "zero_cost",
+    "start_date": "2022-01-05",
+    "end_date": "2025-12-31",
+    "trading_days": 968,
+    "final_nav": 1.2003323164807502,
+    "total_return": 0.20033231648075023,
+    "annual_return": 0.04687169183942208,
+    "annual_volatility": 0.21759993136907615,
+    "sharpe_ratio": 0.21540306352359068,
+    "sortino_ratio": 0.3307141579249823,
+    "max_drawdown": -0.3225539440344939,
+    "max_drawdown_peak_date": "2023-03-06",
+    "max_drawdown_trough_date": "2024-02-05",
+    "max_drawdown_recovery_date": "2024-10-08",
+    "calmar_ratio": 0.14531427287216686,
+    "daily_win_rate": 0.4896694214876033
+  },
+  "cost_drag": {
+    "final_nav_drag": 0.17241558426349202,
+    "total_return_drag": 0.17241558426349202,
+    "annual_return_drag": 0.03994060273283617,
+    "standard_to_zero_final_nav_ratio": 0.8563601246953039
+  },
+  "zero_cost_method": "exact_reconstruction_from_executed_holdings_daily_returns",
+  "semantic_checks": {
+    "all_post_initial_rebalances_drop_n": true,
+    "all_targets_top_k": true
+  }
+}

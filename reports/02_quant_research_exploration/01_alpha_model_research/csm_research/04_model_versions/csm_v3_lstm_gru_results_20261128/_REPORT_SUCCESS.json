@@ -1,0 +1,8 @@
+{
+  "status": "PASS",
+  "selected_model": "gru",
+  "baseline_upgrade_gate": "FAIL",
+  "report_hash": "2bc44cd93be2347ad62ed7bce3199a362b8b0f5072a2d9edb287c0e3c4169cc9",
+  "artifact_index_hash": "c7a4464d546df93d36c1544d111cd0ac2de211af1d2b8d26e5b20ac75b51c477",
+  "created_at": "2026-11-28T16:07:13.249350+00:00"
+}
