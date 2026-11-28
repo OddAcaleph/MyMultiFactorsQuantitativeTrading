@@ -57,6 +57,33 @@ def markdown_table(headers: list[str], rows: list[list[Any]]) -> str:
     return "\n".join(lines)
 
 
+def validate_deciles(frame: pd.DataFrame, model: str) -> pd.DataFrame:
+    required = {
+        "decile",
+        "date_count",
+        "rows_mean",
+        "prediction_mean",
+        "legacy_rank_mean",
+        "exec_rank_mean",
+        "legacy_return_mean",
+        "exec_return_mean",
+    }
+    missing = sorted(required.difference(frame.columns))
+    if missing:
+        raise ValueError(f"{model} decile metrics missing columns: {missing}")
+    result = frame.sort_values("decile").reset_index(drop=True)
+    if result["decile"].tolist() != list(range(1, 11)):
+        raise ValueError(f"{model} decile metrics are not exactly L1-L10")
+    if not np.isfinite(result[list(required - {"decile"})]).all().all():
+        raise ValueError(f"{model} decile metrics contain non-finite values")
+    return result
+
+
+def monotonic_steps(frame: pd.DataFrame, column: str) -> int:
+    values = frame.sort_values("decile")[column].to_numpy(dtype=np.float64)
+    return int((np.diff(values) >= 0).sum())
+
+
 def copy_artifacts(
     sources: list[tuple[str, Path]], raw_root: Path
 ) -> pd.DataFrame:
@@ -88,6 +115,7 @@ def draw_figures(
     yearly: dict[str, pd.DataFrame],
     ranking: pd.DataFrame,
     perturbations: pd.DataFrame,
+    deciles: dict[str, pd.DataFrame],
     backtest_analysis: Path,
 ) -> None:
     figures = report_root / "figures"
@@ -197,6 +225,37 @@ def draw_figures(
     figure.savefig(figures / "temporal_perturbations.png", bbox_inches="tight")
     plt.close(figure)
 
+    figure, axes = plt.subplots(2, 2, figsize=(11.5, 7.6), sharex=True)
+    decile_panels = (
+        ("legacy_rank_mean", "Legacy label rank", axes[0, 0]),
+        ("exec_rank_mean", "Executable label rank", axes[0, 1]),
+        ("legacy_return_mean", "Legacy 5D return", axes[1, 0]),
+        ("exec_return_mean", "Executable 5D return", axes[1, 1]),
+    )
+    colors = {"mlp_v1": "#356a8a", "lstm": "#c66b3d", "gru": "#588157"}
+    for column, title, ax in decile_panels:
+        for model, frame in deciles.items():
+            ax.plot(
+                frame["decile"],
+                frame[column],
+                marker="o",
+                linewidth=1.8,
+                label=model,
+                color=colors[model],
+            )
+        ax.set_title(title)
+        ax.set_xticks(range(1, 11))
+        ax.set_xlabel("Prediction decile, L1 low to L10 high")
+        ax.legend(frameon=False)
+    axes[0, 0].set_ylabel("Mean rank")
+    axes[0, 1].set_ylabel("Mean rank")
+    axes[1, 0].set_ylabel("Mean return")
+    axes[1, 1].set_ylabel("Mean return")
+    figure.suptitle("Prediction-decile profiles, 2022-2025 OOS")
+    figure.tight_layout()
+    figure.savefig(figures / "decile_profiles.png", bbox_inches="tight")
+    plt.close(figure)
+
     for source_name, destination_name in (
         ("nav_and_drawdown.png", "top30_bottom6_nav_drawdown.png"),
         ("annual_returns.png", "top30_bottom6_annual_returns.png"),
@@ -266,15 +325,26 @@ def main() -> int:
             / "corrected_raw/backtest_top30_drop6_5d_2022_2025/analysis/summary.json"
         ).read_text()
     )
+    baseline_deciles = validate_deciles(
+        pd.read_csv(
+            args.baseline_root
+            / "corrected_raw/ensemble_seed42_1042_10042/decile_metrics.csv"
+        ),
+        "mlp_v1",
+    )
 
     yearly = {"mlp_v1": baseline_yearly}
     seed_metrics = {}
     metrics = {"mlp_v1": baseline_metrics}
+    deciles = {"mlp_v1": baseline_deciles}
     for model in ("lstm", "gru"):
         root = evaluation / model / "ensemble"
         metrics[model] = json.loads((root / "metrics.json").read_text())
         yearly[model] = pd.read_csv(root / "yearly_metrics.csv")
         seed_metrics[model] = pd.read_csv(root / "seed_metrics.csv")
+        deciles[model] = validate_deciles(
+            pd.read_csv(root / "decile_metrics.csv"), model
+        )
     selected_metrics = metrics[selected]
     selected_yearly = yearly[selected]
     selected_seeds = seed_metrics[selected]
@@ -465,6 +535,7 @@ def main() -> int:
         yearly,
         ranking,
         perturbations,
+        deciles,
         backtest_analysis,
     )
     sources = [
@@ -484,6 +555,13 @@ def main() -> int:
         ("gru_yearly_metrics.csv", evaluation / "gru/ensemble/yearly_metrics.csv"),
         ("lstm_seed_metrics.csv", evaluation / "lstm/ensemble/seed_metrics.csv"),
         ("gru_seed_metrics.csv", evaluation / "gru/ensemble/seed_metrics.csv"),
+        (
+            "mlp_v1_decile_metrics.csv",
+            args.baseline_root
+            / "corrected_raw/ensemble_seed42_1042_10042/decile_metrics.csv",
+        ),
+        ("lstm_decile_metrics.csv", evaluation / "lstm/ensemble/decile_metrics.csv"),
+        ("gru_decile_metrics.csv", evaluation / "gru/ensemble/decile_metrics.csv"),
         ("perturbation_summary.csv", args.postprocess_root / "temporal_perturbation_analysis/perturbation_summary.csv"),
         ("backtest_summary.json", backtest_analysis / "summary.json"),
         ("backtest_annual_metrics.csv", backtest_analysis / "annual_metrics.csv"),
@@ -534,6 +612,46 @@ def main() -> int:
         ]
         for _, row in perturbations.iterrows()
     ]
+    decile_detail_tables = {}
+    decile_summary_rows = []
+    for model in ("mlp_v1", "lstm", "gru"):
+        frame = deciles[model]
+        decile_detail_tables[model] = markdown_table(
+            [
+                "Layer",
+                "Pred mean",
+                "Legacy rank",
+                "Exec rank",
+                "Legacy 5D return",
+                "Exec 5D return",
+            ],
+            [
+                [
+                    f"L{int(row['decile'])}",
+                    fmt(row["prediction_mean"]),
+                    fmt(row["legacy_rank_mean"]),
+                    fmt(row["exec_rank_mean"]),
+                    pct(row["legacy_return_mean"], 3),
+                    pct(row["exec_return_mean"], 3),
+                ]
+                for _, row in frame.iterrows()
+            ],
+        )
+        first = frame.iloc[0]
+        last = frame.iloc[-1]
+        decile_summary_rows.append(
+            [
+                model,
+                f"{monotonic_steps(frame, 'legacy_rank_mean')}/9",
+                f"{monotonic_steps(frame, 'exec_rank_mean')}/9",
+                f"{monotonic_steps(frame, 'legacy_return_mean')}/9",
+                f"{monotonic_steps(frame, 'exec_return_mean')}/9",
+                fmt(last["legacy_rank_mean"] - first["legacy_rank_mean"]),
+                fmt(last["exec_rank_mean"] - first["exec_rank_mean"]),
+                pct(last["legacy_return_mean"] - first["legacy_return_mean"], 3),
+                pct(last["exec_return_mean"] - first["exec_return_mean"], 3),
+            ]
+        )
     gate_rows = [
         [name, "PASS" if passed else "FAIL", observed, requirement]
         for name, passed, observed, requirement in gates
@@ -609,7 +727,45 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 
 ![Yearly Rank IC](figures/yearly_rank_ic.png)
 
-## 5. 时序有效性诊断
+## 5. 十层分层指标
+
+每天按 raw ensemble prediction 从低到高分为 L1-L10，再对交易日汇总。Rank
+列是该预测层内实际 5 日标签 rank 的均值；return 列是该层实际 5 日收益均值。
+
+{markdown_table(
+    [
+        "Model",
+        "Legacy rank mono",
+        "Exec rank mono",
+        "Legacy return mono",
+        "Exec return mono",
+        "Legacy rank L10-L1",
+        "Exec rank L10-L1",
+        "Legacy return L10-L1",
+        "Exec return L10-L1",
+    ],
+    decile_summary_rows,
+)}
+
+![Ten-layer profiles](figures/decile_profiles.png)
+
+### 5.1 CSM-MLP-V1
+
+{decile_detail_tables["mlp_v1"]}
+
+### 5.2 CSM-V3-LSTM
+
+{decile_detail_tables["lstm"]}
+
+### 5.3 CSM-V3-GRU
+
+{decile_detail_tables["gru"]}
+
+GRU 的 Legacy/Executable rank 均为 `9/9` 单调上升；实际收益在
+L6→L7 有一次局部回落，因此两种 return 均为 `8/9` 单调。高分层没有整体反转，
+但完整分层仍未弥补总体 IC 和组合回测相对 V1 的劣势。
+
+## 6. 时序有效性诊断
 
 扰动只用于解释模型是否使用历史，不参与模型选择。`current_only` 仅保留当前日；
 `shuffle_history` 打乱前 19 日但保持当前日不变；`mask_earliest_10` 遮蔽最早 10 日。
@@ -621,7 +777,7 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 
 ![Temporal perturbations](figures/temporal_perturbations.png)
 
-## 6. Top30 / Bottom6 / 5D 回测
+## 7. Top30 / Bottom6 / 5D 回测
 
 执行口径与 V1 一致：五个 offset 等资金组合，T 日信号、T+1 开盘成交，买入
 5bp、卖出 15bp、双边各 10bp slippage，并执行 ST、停牌、新股、流动性、
@@ -657,7 +813,7 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 
 ![Offset sensitivity](figures/top30_bottom6_offset_sensitivity.png)
 
-## 7. 升级门禁
+## 8. 升级门禁
 
 {markdown_table(["Gate", "Result", "Observed", "Requirement"], gate_rows)}
 
@@ -668,7 +824,7 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 判定为打乱历史后双 IC 均至少下降 `0.002`。这两个数值化判定用于落实方案中的
 定性要求，不参与训练或架构选择。
 
-## 8. 训练效率与资源
+## 9. 训练效率与资源
 
 - GPU worker：`1204591`，平台类型 `NVIDIA-B40`，实际 4 x
   `NVIDIA RTX PRO 6000 Blackwell Server Edition`。
@@ -683,7 +839,7 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 - 参数量：LSTM `456,513`；GRU `461,697`；V1 MLP `455,425`。
 - 训练代码 hash：`{", ".join(code_hashes)}`。
 
-## 9. 数据与实验边界
+## 10. 数据与实验边界
 
 - Fold 合同：6 年 train + 1 年 validation + 1 年 test，无 final refit。
 - Checkpoint：对应 fold 的 validation Legacy Rank IC 最优。
@@ -692,7 +848,7 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 - V2 日内特征版本保持 HOLD，未被间接读取。
 - 历史序列不足 20 日时使用实际长度，不前向填充、不跨股票、不使用未来数据。
 
-## 10. 审计索引
+## 11. 审计索引
 
 本报告附带 `{len(artifact_index)}` 个小型关键原始文件的快照与 SHA256：
 
@@ -703,6 +859,9 @@ V2 HOLD 日内数据未参与训练、选型、测试或回测。架构选择只
 - [总体模型指标](raw/model_summary.csv)
 - [逐 shard 训练诊断](raw/training_diagnostics.csv)
 - [逐 shard 完整性清单](raw/training_shard_integrity.csv)
+- [V1 十层分层原始指标](raw/mlp_v1_decile_metrics.csv)
+- [LSTM 十层分层原始指标](raw/lstm_decile_metrics.csv)
+- [GRU 十层分层原始指标](raw/gru_decile_metrics.csv)
 - [时序扰动汇总](raw/perturbation_summary.csv)
 - [回测汇总](raw/backtest_summary.json)
 - [正式训练控制器记录](raw/formal_controller_manifest.json)

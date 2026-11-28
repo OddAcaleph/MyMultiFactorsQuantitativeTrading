@@ -23,6 +23,10 @@ from csm_rnn.model import RecurrentRegressor  # noqa: E402
 from csm_mlp.trainer import date_balanced_mse  # noqa: E402
 from run_csm_v3_postprocess import select_architecture  # noqa: E402
 from run_csm_v3_backtest_after_selection import completed_backtest  # noqa: E402
+from build_csm_v3_final_report import (  # noqa: E402
+    monotonic_steps,
+    validate_deciles,
+)
 
 
 def _canonical_year(
@@ -193,3 +197,23 @@ def test_completed_backtest_requires_all_five_phases(tmp_path: Path) -> None:
     assert completed_backtest(root)
     (root / "top30_drop6_equal_phase4" / "metrics.json").unlink()
     assert not completed_backtest(root)
+
+
+def test_decile_validation_and_monotonicity() -> None:
+    frame = pd.DataFrame(
+        {
+            "decile": range(1, 11),
+            "date_count": [20] * 10,
+            "rows_mean": [80.0] * 10,
+            "prediction_mean": np.linspace(-0.2, 0.2, 10),
+            "legacy_rank_mean": np.linspace(0.45, 0.55, 10),
+            "exec_rank_mean": np.linspace(0.46, 0.54, 10),
+            "legacy_return_mean": np.linspace(-0.02, 0.03, 10),
+            "exec_return_mean": np.linspace(-0.02, 0.02, 10),
+        }
+    )
+    validated = validate_deciles(frame.sample(frac=1, random_state=42), "test")
+    assert validated["decile"].tolist() == list(range(1, 11))
+    assert monotonic_steps(validated, "legacy_rank_mean") == 9
+    validated.loc[6, "legacy_rank_mean"] = validated.loc[5, "legacy_rank_mean"] - 0.01
+    assert monotonic_steps(validated, "legacy_rank_mean") == 8
